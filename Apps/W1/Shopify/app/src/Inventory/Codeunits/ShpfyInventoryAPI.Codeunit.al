@@ -102,10 +102,82 @@ codeunit 88199 "Shpfy Inventory API"
     var
         JData: JsonObject;
         JLocation: JsonObject;
+        JProduct: JsonObject;
     begin
-        if JsonHelper.GetJsonObject(JObject, JData, 'data') then
-            if JsonHelper.GetJsonObject(JData, JLocation, 'location') then
-                exit(JsonHelper.GetJsonObject(JLocation, JResult, 'inventoryLevels'));
+        if not JsonHelper.GetJsonObject(JObject, JData, 'data') then
+            exit(false);
+
+        if JsonHelper.GetJsonObject(JData, JLocation, 'location') then
+            exit(JsonHelper.GetJsonObject(JLocation, JResult, 'inventoryLevels'));
+
+        if JsonHelper.GetJsonObject(JData, JProduct, 'product') then
+            exit(ConvertProductVariantsToInventoryLevels(JProduct, JResult));
+    end;
+
+    /// <summary>
+    /// Converts the product based response (product.variants.edges[].node.inventoryItem.inventoryLevel.quantities)
+    /// into the location based structure (inventoryLevels.edges[].node.item/quantities) used by ImportInventoryLevels.
+    /// </summary>
+    local procedure ConvertProductVariantsToInventoryLevels(JProduct: JsonObject; var JResult: JsonObject): Boolean
+    var
+        JVariants: JsonObject;
+        JPageInfo: JsonObject;
+        JEdges: JsonArray;
+        JNewEdges: JsonArray;
+        JEdge: JsonToken;
+        JVariantNode: JsonObject;
+        JInventoryItem: JsonObject;
+        JInventoryLevel: JsonObject;
+        JQuantities: JsonArray;
+        JNewEdge: JsonObject;
+        JNewNode: JsonObject;
+        JNewItem: JsonObject;
+        JNewVariant: JsonObject;
+        JNewProduct: JsonObject;
+        JValue: JsonValue;
+    begin
+        if not JsonHelper.GetJsonObject(JProduct, JVariants, 'variants') then
+            exit(false);
+        if not JsonHelper.GetJsonArray(JVariants, JEdges, 'edges') then
+            exit(false);
+
+        Clear(JResult);
+        foreach JEdge in JEdges do
+            if JsonHelper.GetJsonObject(JEdge.AsObject(), JVariantNode, 'node') then
+                if JsonHelper.GetJsonObject(JVariantNode, JInventoryItem, 'inventoryItem') then begin
+                    Clear(JNewEdge);
+                    Clear(JNewNode);
+                    Clear(JNewItem);
+                    Clear(JNewVariant);
+                    Clear(JNewProduct);
+                    Clear(JQuantities);
+
+                    if JsonHelper.GetJsonValue(JEdge.AsObject(), JValue, 'cursor') then
+                        JNewEdge.Add('cursor', JValue.AsText());
+
+                    if JsonHelper.GetJsonValue(JProduct, JValue, 'id') then
+                        JNewProduct.Add('id', JValue.AsText());
+                    if JsonHelper.GetJsonValue(JVariantNode, JValue, 'id') then
+                        JNewVariant.Add('id', JValue.AsText());
+                    JNewVariant.Add('product', JNewProduct);
+
+                    if JsonHelper.GetJsonValue(JInventoryItem, JValue, 'id') then
+                        JNewItem.Add('id', JValue.AsText());
+                    JNewItem.Add('variant', JNewVariant);
+
+                    if JsonHelper.GetJsonObject(JInventoryItem, JInventoryLevel, 'inventoryLevel') then
+                        if JsonHelper.GetJsonArray(JInventoryLevel, JQuantities, 'quantities') then;
+
+                    JNewNode.Add('item', JNewItem);
+                    JNewNode.Add('quantities', JQuantities);
+                    JNewEdge.Add('node', JNewNode);
+                    JNewEdges.Add(JNewEdge);
+                end;
+
+        JResult.Add('edges', JNewEdges);
+        if JsonHelper.GetJsonObject(JVariants, JPageInfo, 'pageInfo') then
+            JResult.Add('pageInfo', JPageInfo);
+        exit(true);
     end;
 
     internal procedure SetInventoryIds()
