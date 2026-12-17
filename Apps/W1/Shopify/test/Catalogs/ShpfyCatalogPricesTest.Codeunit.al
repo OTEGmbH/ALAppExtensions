@@ -8,6 +8,104 @@ codeunit 139646 "Shpfy Catalog Prices Test"
         LibraryAssert: Codeunit "Library Assert";
 
     [Test]
+    procedure CatalogPriceUsesCatalogCurrency()
+    var
+        Shop: Record "Shpfy Shop";
+        Catalog: Record "Shpfy Catalog";
+        ShopifyCompany: Record "Shpfy Company";
+        Item: Record Item;
+        CustomerPriceGroup: Record "Customer Price Group";
+        Currency: Record Currency;
+        CurrencyExchangeRate: Record "Currency Exchange Rate";
+        GeneralLedgerSetup: Record "General Ledger Setup";
+#if not CLEAN25
+        SalesPrice: Record "Sales Price";
+#else
+        PriceListLine: Record "Price List Line";
+#endif
+        InitializeTest: Codeunit "Shpfy Initialize Test";
+        ProductInitTest: Codeunit "Shpfy Product Init Test";
+        CatalogInitialize: Codeunit "Shpfy Catalog Initialize";
+        CompanyInitialize: Codeunit "Shpfy Company Initialize";
+        ProductPriceCalculation: Codeunit "Shpfy Product Price Calc.";
+        CurrencyCode: Code[3];
+        UnitCost: Decimal;
+        Price: Decimal;
+        ComparePrice: Decimal;
+        LocalPrice: Decimal;
+    begin
+        Shop := InitializeTest.CreateShop();
+        CompanyInitialize.CreateShopifyCompany(ShopifyCompany);
+        Catalog := CatalogInitialize.CreateCatalog(ShopifyCompany);
+        CatalogInitialize.CopyParametersFromShop(Catalog, Shop);
+        Item := ProductInitTest.CreateItem(Shop."Item Templ. Code", 20, 100);
+        GeneralLedgerSetup.Get();
+        repeat
+            CurrencyCode := Any.AlphabeticText(3);
+        until (CurrencyCode <> GeneralLedgerSetup."LCY Code") and not Currency.Get(CurrencyCode);
+        Currency.Code := CurrencyCode;
+        Currency.InitRoundingPrecision();
+        Currency.Insert();
+        CurrencyExchangeRate."Currency Code" := Currency.Code;
+        CurrencyExchangeRate."Starting Date" := WorkDate();
+        CurrencyExchangeRate."Exchange Rate Amount" := 1;
+        CurrencyExchangeRate."Relational Exch. Rate Amount" := 1;
+        CurrencyExchangeRate.Insert();
+        CustomerPriceGroup.Code := Shop.Code;
+        CustomerPriceGroup."Price Includes VAT" := true;
+        CustomerPriceGroup.Insert();
+        Catalog."Customer Price Group" := CustomerPriceGroup.Code;
+        Catalog."Currency Code" := '';
+        Catalog."Prices Including VAT" := true;
+        Catalog.Modify();
+        ProductPriceCalculation.SetShopAndCatalog(Shop, Catalog);
+        ProductPriceCalculation.CalcPrice(Item, '', '', UnitCost, LocalPrice, ComparePrice);
+        Catalog."Currency Code" := Currency.Code;
+        Catalog.Modify();
+
+#if not CLEAN25
+        SalesPrice."Item No." := Item."No.";
+        SalesPrice."Sales Type" := SalesPrice."Sales Type"::"Customer Price Group";
+        SalesPrice."Sales Code" := CustomerPriceGroup.Code;
+        SalesPrice."Currency Code" := Currency.Code;
+        SalesPrice."Price Includes VAT" := true;
+        SalesPrice."VAT Bus. Posting Gr. (Price)" := Catalog."VAT Bus. Posting Group";
+        SalesPrice."Unit Price" := 65;
+        SalesPrice.Insert();
+#else
+        PriceListLine."Asset Type" := PriceListLine."Asset Type"::Item;
+        PriceListLine."Asset No." := Item."No.";
+        PriceListLine."Product No." := Item."No.";
+        PriceListLine."Price Type" := PriceListLine."Price Type"::Sale;
+        PriceListLine."Amount Type" := PriceListLine."Amount Type"::Price;
+        PriceListLine."Source Type" := PriceListLine."Source Type"::"Customer Price Group";
+        PriceListLine."Source No." := CustomerPriceGroup.Code;
+        PriceListLine."Currency Code" := Currency.Code;
+        PriceListLine."Price Includes VAT" := true;
+        PriceListLine."VAT Bus. Posting Gr. (Price)" := Catalog."VAT Bus. Posting Group";
+        PriceListLine."Unit Price" := 65;
+        PriceListLine.Status := PriceListLine.Status::Active;
+        PriceListLine.Insert();
+#endif
+
+        ProductPriceCalculation.SetShopAndCatalog(Shop, Catalog);
+        ProductPriceCalculation.CalcPrice(Item, '', '', UnitCost, Price, ComparePrice);
+
+        LibraryAssert.AreEqual(Currency.Code, ProductPriceCalculation.GetCurrencyCode(), 'Catalog currency');
+        LibraryAssert.AreEqual(65, Price, 'Catalog currency price including VAT');
+
+        ProductPriceCalculation.SetShop(Shop);
+        LibraryAssert.AreEqual(Shop."Currency Code", ProductPriceCalculation.GetCurrencyCode(), 'Shop currency after catalog');
+
+        Catalog."Currency Code" := '';
+        Catalog.Modify();
+        ProductPriceCalculation.SetShopAndCatalog(Shop, Catalog);
+        LibraryAssert.AreEqual('', ProductPriceCalculation.GetCurrencyCode(), 'Local currency must use a blank BC currency code');
+        ProductPriceCalculation.CalcPrice(Item, '', '', UnitCost, Price, ComparePrice);
+        LibraryAssert.AreEqual(LocalPrice, Price, 'Foreign currency price must not apply to a local currency catalog');
+    end;
+
+    [Test]
     procedure UnitTestCalcCatalogPrice()
     var
         Shop: Record "Shpfy Shop";

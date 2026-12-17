@@ -6,6 +6,7 @@ using Microsoft.Foundation.Address;
 using Microsoft.Finance.GeneralLedger.Setup;
 using Microsoft.Finance.VAT.Setup;
 using Microsoft.Finance.SalesTax;
+using Microsoft.Finance.Currency;
 
 /// <summary>
 /// Table Shpfy Catalog (ID 30152).
@@ -116,6 +117,12 @@ table 88007 "Shpfy Catalog"
             Caption = 'Customer No.';
             DataClassification = CustomerContent;
             TableRelation = "Customer";
+        }
+        field(18; "Currency Code"; Code[10])
+        {
+            Caption = 'Currency Code';
+            DataClassification = CustomerContent;
+            TableRelation = Currency;
         }
     }
     keys

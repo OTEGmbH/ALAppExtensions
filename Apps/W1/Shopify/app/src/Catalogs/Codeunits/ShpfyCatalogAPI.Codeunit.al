@@ -36,6 +36,7 @@ codeunit 88015 "Shpfy Catalog API"
             Catalog.Name := ShopifyCompany.Name;
             Catalog."Company SystemId" := ShopifyCompany.SystemId;
             Catalog."Customer No." := Customer."No.";
+            Catalog."Currency Code" := Shop."Currency Code";
             Catalog.Insert();
             CreatePublication(Catalog);
             CreatePriceList(Catalog);
@@ -223,6 +224,7 @@ codeunit 88015 "Shpfy Catalog API"
                     Catalog.SetRange(Id, CatalogId);
                     Catalog.SetRange("Company SystemId", ShopifyCompany.SystemId);
                     if Catalog.IsEmpty() then begin
+                        Catalog."Currency Code" := Shop."Currency Code";
                         Catalog.Insert();
                         Catalog."Sync Prices" := false;
                     end else begin
@@ -422,6 +424,7 @@ codeunit 88015 "Shpfy Catalog API"
                     Catalog.SetRange(Id, CatalogId);
                     // Catalog.SetRange("Company SystemId", ShopifyCompany.SystemId);
                     if Catalog.IsEmpty() then begin
+                        Catalog."Currency Code" := Shop."Currency Code";
                         Catalog.Insert();
                         Catalog."Sync Prices" := false;
                     end else begin

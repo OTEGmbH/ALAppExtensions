@@ -10,6 +10,7 @@ codeunit 139645 "Shpfy Catalog API Test"
     [Test]
     procedure UnitTestExtractShopifyCatalogs()
     var
+        Shop: Record "Shpfy Shop";
         ShopifyCompany: Record "Shpfy Company";
         Catalog: Record "Shpfy Catalog";
         CatalogAPI: Codeunit "Shpfy Catalog API";
@@ -22,6 +23,9 @@ codeunit 139645 "Shpfy Catalog API Test"
         // Creating Test data.
         CompanyInitialize.CreateShopifyCompany(ShopifyCompany);
         JResponse := CatalogInitialize.CatalogResponse();
+        Shop.Code := 'TEST';
+        Shop."Currency Code" := 'CHF';
+        CatalogAPI.SetShop(Shop);
 
         // [SCENARIO] Extracting the Catalogs from the Shopify response.
         // [GIVEN] JResponse with Catalogs
@@ -32,6 +36,15 @@ codeunit 139645 "Shpfy Catalog API Test"
         // [THEN] Result = true and Catalog prices are created.
         LibraryAssert.IsTrue(Result, 'ExtractShopifyCatalogs');
         LibraryAssert.RecordIsNotEmpty(Catalog);
+        Catalog.SetRange("Company SystemId", ShopifyCompany.SystemId);
+        Catalog.FindFirst();
+        LibraryAssert.AreEqual(Shop."Currency Code", Catalog."Currency Code", 'New catalog currency');
+
+        Catalog."Currency Code" := 'USD';
+        Catalog.Modify();
+        CatalogAPI.ExtractShopifyCatalogs(ShopifyCompany, JResponse, Cursor);
+        Catalog.FindFirst();
+        LibraryAssert.AreEqual('USD', Catalog."Currency Code", 'Existing catalog currency');
     end;
 
     [Test]

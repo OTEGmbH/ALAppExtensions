@@ -54,6 +54,11 @@ page 88009 "Shpfy Catalogs"
                     ApplicationArea = All;
                     ToolTip = 'Specifies which Customer Price Group is used to calculate the prices in the catalog.';
                 }
+                field(CurrencyCode; Rec."Currency Code")
+                {
+                    ApplicationArea = All;
+                    ToolTip = 'Specifies the currency used to calculate catalog prices. Leave blank for the local currency. The currency must match the Shopify catalog price list.';
+                }
                 field(CustomerDiscountGroup; Rec."Customer Discount Group")
                 {
                     ApplicationArea = All;

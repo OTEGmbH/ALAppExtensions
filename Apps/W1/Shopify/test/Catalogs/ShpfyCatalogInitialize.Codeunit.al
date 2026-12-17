@@ -25,6 +25,7 @@ codeunit 139639 "Shpfy Catalog Initialize"
         Catalog."Customer Discount Group" := Shop."Customer Discount Group";
         Catalog."Customer Posting Group" := Shop."Customer Posting Group";
         Catalog."Customer Price Group" := Shop."Customer Price Group";
+        Catalog."Currency Code" := Shop."Currency Code";
         Catalog."Gen. Bus. Posting Group" := Shop."Gen. Bus. Posting Group";
         Catalog."Prices Including VAT" := Shop."Prices Including VAT";
         Catalog."Tax Area Code" := Shop."Tax Area Code";

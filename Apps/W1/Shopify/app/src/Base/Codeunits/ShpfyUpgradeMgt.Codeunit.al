@@ -33,6 +33,7 @@ codeunit 88010 "Shpfy Upgrade Mgt."
         SendShippingConfirmationUpgrade();
         OrderAttributeValueUpgrade();
         CreditMemoCanBeCreatedUpgrade();
+        CatalogCurrencyUpgrade();
     end;
 
     internal procedure UpgradeTemplatesData()
@@ -375,6 +376,27 @@ codeunit 88010 "Shpfy Upgrade Mgt."
         UpgradeTag.SetUpgradeTag(GetCreditMemoCanBeCreatedUpgradeTag());
     end;
 
+    local procedure CatalogCurrencyUpgrade()
+    var
+        Catalog: Record "Shpfy Catalog";
+        Shop: Record "Shpfy Shop";
+        UpgradeTag: Codeunit "Upgrade Tag";
+    begin
+        if UpgradeTag.HasUpgradeTag(GetCatalogCurrencyUpgradeTag()) then
+            exit;
+
+        if Catalog.FindSet(true) then
+            repeat
+                if Catalog."Currency Code" = '' then
+                    if Shop.Get(Catalog."Shop Code") and (Shop."Currency Code" <> '') then begin
+                        Catalog."Currency Code" := Shop."Currency Code";
+                        Catalog.Modify();
+                    end;
+            until Catalog.Next() = 0;
+
+        UpgradeTag.SetUpgradeTag(GetCatalogCurrencyUpgradeTag());
+    end;
+
     local procedure SetCanCreateCreditMemoInRefundLines(RefundIdFilter: Text)
     var
         RefundLine: Record "Shpfy Refund Line";
@@ -462,6 +484,11 @@ codeunit 88010 "Shpfy Upgrade Mgt."
         exit('MS-574620-WebHookSubscriptionUpgradeTag-20250419');
     end;
 
+    local procedure GetCatalogCurrencyUpgradeTag(): Code[250]
+    begin
+        exit('OTE-ShopifyCatalogCurrency-20261217');
+    end;
+
     local procedure GetDateBeforeFeature(): DateTime
     begin
         exit(CreateDateTime(DMY2Date(1, 8, 2022), 0T));
@@ -477,5 +504,6 @@ codeunit 88010 "Shpfy Upgrade Mgt."
         PerCompanyUpgradeTags.Add(GetLoggingModeUpgradeTag());
         PerCompanyUpgradeTags.Add(GetLocationUpgradeTag());
         PerCompanyUpgradeTags.Add(GetSyncPricesWithProductsUpgradeTag());
+        PerCompanyUpgradeTags.Add(GetCatalogCurrencyUpgradeTag());
     end;
 }

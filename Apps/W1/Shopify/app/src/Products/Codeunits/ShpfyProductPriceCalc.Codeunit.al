@@ -34,8 +34,10 @@ codeunit 88276 "Shpfy Product Price Calc."
         CustomerNo: Code[20];
         CustomerDiscGroup: Code[20];
         CustomerPostingGroup: Code[20];
+        CurrencyCode: Code[10];
         PricesIncludingVAT: Boolean;
         AllowLineDisc: Boolean;
+        CatalogSelected: Boolean;
 
 
     /// <summary> 
@@ -123,13 +125,13 @@ codeunit 88276 "Shpfy Product Price Calc."
         TempSalesHeader."Prices Including VAT" := PricesIncludingVAT;
         TempSalesHeader.Validate("Document Date", WorkDate());
         TempSalesHeader.Validate("Order Date", WorkDate());
-        TempSalesHeader.Validate("Currency Code", Shop."Currency Code");
+        TempSalesHeader.Validate("Currency Code", CurrencyCode);
         TempSalesHeader.Insert(false);
     end;
 
     internal procedure GetCurrencyCode(): Code[10]
     begin
-        exit(Shop."Currency Code");
+        exit(CurrencyCode);
     end;
 
     internal procedure GetAllowLineDisc(): Boolean
@@ -153,8 +155,10 @@ codeunit 88276 "Shpfy Product Price Calc."
     /// <param name="ShopifyShop">Parameter of type Record "Shopify Shop".</param>
     internal procedure SetShop(ShopifyShop: Record "Shpfy Shop")
     begin
-        if (Shop.Code <> ShopifyShop.Code) or (Shop.SystemModifiedAt < ShopifyShop.SystemModifiedAt) then begin
+        if CatalogSelected or (Shop.Code <> ShopifyShop.Code) or (Shop.SystemModifiedAt < ShopifyShop.SystemModifiedAt) then begin
             Shop := ShopifyShop;
+            Clear(Catalog);
+            CatalogSelected := false;
             SetParameters(Shop);
             Clear(TempSalesHeader);
             TempSalesHeader.DeleteAll();
@@ -167,9 +171,8 @@ codeunit 88276 "Shpfy Product Price Calc."
         if (Shop.Code <> ShopifyShop.Code) or (Shop.SystemModifiedAt < ShopifyShop.SystemModifiedAt) then
             Shop := ShopifyShop;
 
-        if (Catalog.Id <> ShopifyCatalog.Id) or (Catalog.SystemModifiedAt < ShopifyCatalog.SystemModifiedAt) then
-            Catalog := ShopifyCatalog;
-
+        Catalog := ShopifyCatalog;
+        CatalogSelected := true;
         SetParameters(Catalog);
         Clear(TempSalesHeader);
         TempSalesHeader.DeleteAll();
@@ -189,6 +192,8 @@ codeunit 88276 "Shpfy Product Price Calc."
             Database::"Shpfy Shop":
                 begin
                     SourceRecordRef.SetTable(ShopifyShop);
+                    CustomerNo := '';
+                    CurrencyCode := ShopifyShop."Currency Code";
                     GenBusPostingGroup := ShopifyShop."Gen. Bus. Posting Group";
                     VATBusPostingGroup := ShopifyShop."VAT Bus. Posting Group";
                     TaxAreaCode := ShopifyShop."Tax Area Code";
@@ -203,6 +208,7 @@ codeunit 88276 "Shpfy Product Price Calc."
             Database::"Shpfy Catalog":
                 begin
                     SourceRecordRef.SetTable(ShopifyCatalog);
+                    CurrencyCode := ShopifyCatalog."Currency Code";
                     GenBusPostingGroup := ShopifyCatalog."Gen. Bus. Posting Group";
                     VATBusPostingGroup := ShopifyCatalog."VAT Bus. Posting Group";
                     TaxAreaCode := ShopifyCatalog."Tax Area Code";
